@@ -7,4 +7,4 @@ COPY build_files/ /tmp/build_files/
 
 RUN /tmp/build_files/build.sh && \
     rm -rf /tmp/files /tmp/build_files && \
-    ostree container commit
+    bootc container lint
