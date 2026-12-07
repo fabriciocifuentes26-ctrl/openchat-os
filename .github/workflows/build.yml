@@ -39,6 +39,7 @@ jobs:
         timeout-minutes: 90
         run: |
           mkdir -p output
+          sudo podman pull "${REGISTRY}/openchat:latest"
           sudo podman run --rm --privileged --pull=newer \
             -v "$PWD/output:/output" \
             -v /var/lib/containers/storage:/var/lib/containers/storage \
