@@ -4,29 +4,34 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "0 6 * * *"   # daily, picks up Bazzite updates
+    - cron: "0 6 * * *"
 permissions:
   contents: read
   packages: write
+env:
+  IMAGE_NAME: openchat
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Free disk space (Bazzite is a big image)
+      - name: Free disk space
         uses: ublue-os/remove-unwanted-software@v9
       - uses: actions/checkout@v4
-      - name: Lowercase image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openchat" >> "$GITHUB_ENV"
-      - uses: docker/login-action@v3
+      - name: Lowercase registry path
+        run: echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - name: Build image
+        id: build
+        uses: redhat-actions/buildah-build@v2
         with:
-          registry: ghcr.io
+          containerfiles: ./Containerfile
+          image: ${{ env.IMAGE_NAME }}
+          tags: latest ${{ github.run_number }}
+          oci: false
+      - name: Push to GHCR
+        uses: redhat-actions/push-to-registry@v2
+        with:
+          image: ${{ steps.build.outputs.image }}
+          tags: ${{ steps.build.outputs.tags }}
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Containerfile
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.run_number }}
