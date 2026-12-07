@@ -35,23 +35,24 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build ISO
-        timeout-minutes: 90
-        run: |
-          mkdir -p output
-          sudo podman pull "${REGISTRY}/openchat:latest"
-          sudo podman run --rm --privileged --pull=newer \
-            -v "$PWD/output:/output" \
-            -v /var/lib/containers/storage:/var/lib/containers/storage \
-            quay.io/centos-bootc/bootc-image-builder:latest \
-            --type iso \
-            "${REGISTRY}/openchat:latest"
-          sudo chown -R "$(id -u):$(id -g)" output
+      - name: Build installer ISO
+        id: iso
+        uses: JasonN3/build-container-installer@v1.5.0
+        with:
+          image_repo: ${{ env.REGISTRY }}
+          image_name: ${{ env.IMAGE_NAME }}
+          image_tag: latest
+          version: "45"
+          variant: Kinoite
+          image_signed: false
+          iso_name: output/openchat-45.iso
+          enable_cache_dnf: false
+          enable_cache_skopeo: false
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
           name: openchat-iso
-          path: output/
+          path: ${{ steps.iso.outputs.iso_path }}/${{ steps.iso.outputs.iso_name }}*
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
