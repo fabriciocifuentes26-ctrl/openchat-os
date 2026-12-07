@@ -43,24 +43,94 @@ cat <<SVG
 SVG
 }
 
+# Replace the icon as-is, keeping the destination's dimensions/aspect.
+replace_png() {  # replace_png FILE
+  local f="$1" dim
+  dim="$($ID -format '%wx%h' "$f" 2>/dev/null || echo 256x256)"
+  $IM "$SRC" -background none -resize "$dim" -gravity center -extent "$dim" "PNG32:$f"
+}
+
+# Plymouth's spinner watermark is a wordmark, so draw the icon next to the
+# "OpenChatOS" name instead of squeezing the square icon into a wide slot.
+replace_watermark() {  # replace_watermark FILE
+  local f="$1" dim h font tmp text icon combined
+  dim="$($ID -format '%wx%h' "$f" 2>/dev/null || echo 149x43)"
+  h="${dim#*x}"; h="${h%%[!0-9]*}"
+  [ -n "$h" ] && [ "$h" -ge 32 ] 2>/dev/null || h=43
+  font="$(find /usr/share/fonts -iname 'LiberationSans-Bold.ttf' -print -quit 2>/dev/null || true)"
+  if [ -z "$font" ]; then
+    replace_png "$f"
+    return
+  fi
+  tmp="$(mktemp -d)"
+  text="$tmp/text.png"; icon="$tmp/icon.png"; combined="$tmp/combined.png"
+  $IM -background none -fill white -font "$font" -pointsize "$((h * 58 / 100))" label:'OpenChatOS' "PNG32:$text"
+  $IM "$SRC" -resize "${h}x${h}" "PNG32:$icon"
+  $IM "$icon" "$text" -gravity center -background none +append "PNG32:$combined"
+  $IM "PNG32:$combined" -background none -resize "x${h}" -gravity center "PNG32:$f"
+  rm -rf "$tmp"
+}
+
 # Overwrite every Bazzite icon, plus the start-menu / distributor logo names the themes use
-find /usr/share/icons /usr/share/pixmaps /usr/share/plymouth -type f \
+find /usr/share/icons /usr/share/pixmaps /usr/share/plymouth /usr/share/plasma -type f \
   \( -iname '*bazzite*' -o -name 'start-here*' -o -name 'distributor-logo*' -o -name 'fedora-logo*' \) \
-  \( -name '*.png' -o -name '*.svg' -o -name '*.svgz' \) -print0 | \
+  \( -name '*.png' -o -name '*.svg' -o -name '*.svgz' \) -print0 2>/dev/null | \
 while IFS= read -r -d '' f; do
   case "$f" in
     *.svgz) make_svg | gzip -c > "$f" ;;
     *.svg)  make_svg > "$f" ;;
-    *.png)
-      dim="$($ID -format '%wx%h' "$f" 2>/dev/null || echo 256x256)"
-      $IM "$SRC" -background none -resize "$dim" -gravity center -extent "$dim" "PNG32:$f" ;;
+    *.png)  replace_png "$f" ;;
   esac
 done
 
-# Boot splash watermark (needs an initramfs rebuild to show up at boot, see README)
-for p in /usr/share/plymouth/themes/spinner/watermark.png /usr/share/plymouth/themes/spinner/bgrt-fallback.png; do
-  [ -f "$p" ] && $IM "$SRC" -resize 128x128 "PNG32:$p" || true
-done
+# ---------- 3. Boot branding ----------
+# Plymouth (the boot splash).  Bazzite's Fedora "spinner" theme draws
+# watermark.png above the spinner; other themes use the same file name or a
+# BGRT fallback.  Replace every one that exists so the change survives theme
+# switches.
+while IFS= read -r -d '' f; do
+  case "$f" in
+    */watermark.png) replace_watermark "$f" ;;
+    *)               replace_png "$f" ;;
+  esac
+done < <(find /usr/share/plymouth/themes -type f \
+           \( -name 'watermark.png' -o -name 'bgrt-fallback.png' \) -print0 2>/dev/null)
+
+# KDE Plasma splash screen (the screen shown between the login manager and the
+# desktop).  Bazzite's Vapor/SteamOS themes use bazzite_logo.svgz, while Breeze
+# and Fedora use plasma.svgz / kde.svgz.  Replace the centered logo in every
+# installed look-and-feel package.
+while IFS= read -r -d '' d; do
+  for name in plasma.svgz plasma.svg kde.svgz kde.svg kde.png bazzite_logo.svgz bazzite_logo.svg logo.svgz logo.svg logo.png; do
+    f="$d/$name"
+    [ -f "$f" ] || continue
+    case "$f" in
+      *.svgz) make_svg | gzip -c > "$f" ;;
+      *.svg)  make_svg > "$f" ;;
+      *.png)  replace_png "$f" ;;
+    esac
+  done
+done < <(find /usr/share/plasma/look-and-feel -type d -path '*/contents/splash/images' -print0 2>/dev/null)
+
+# Plymouth reads its theme from the initramfs, so the splash is only branded
+# once the initramfs is regenerated.  Bazzite normally builds it in a later
+# Containerfile stage; this image is derived from an already-built Bazzite
+# image, so rebuild it here as well.
+KERNEL_VERSION="$(dnf5 repoquery --installed --queryformat='%{evr}.%{arch}' kernel 2>/dev/null | head -n1 || true)"
+if [ -n "${KERNEL_VERSION}" ] && [ -d "/usr/lib/modules/${KERNEL_VERSION}" ] && command -v dracut >/dev/null; then
+  sed -i 's/^DeviceTimeout=.*/DeviceTimeout=15/' /usr/share/plymouth/plymouthd.defaults 2>/dev/null || true
+  # /root is a symlink to /var/roothome, which tmpfiles creates at runtime and
+  # is therefore missing in the image.  dracut tries to copy /root and fails
+  # when the symlink is dangling, so create the target for the build.
+  created_roothome=0
+  if [ ! -d /var/roothome ]; then mkdir -p /var/roothome; created_roothome=1; fi
+  DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "${KERNEL_VERSION}" --reproducible --add fido2 \
+    -f "/usr/lib/modules/${KERNEL_VERSION}/initramfs.img"
+  chmod 0600 "/usr/lib/modules/${KERNEL_VERSION}/initramfs.img"
+  if [ "${created_roothome}" = 1 ]; then rmdir /var/roothome 2>/dev/null || true; fi
+else
+  echo "warning: could not rebuild initramfs; boot splash will keep the old logo" >&2
+fi
 
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 gtk-update-icon-cache -f -t /usr/share/icons/breeze 2>/dev/null || true

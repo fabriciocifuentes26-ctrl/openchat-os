@@ -44,8 +44,11 @@ jobs:
           image_tag: latest
           version: "45"
           variant: Kinoite
+          web_ui: true
           image_signed: false
-          iso_name: output/openchat-45.iso
+          iso_name: output/openchat-45.2026.1.2.iso
+          # Rebrand the Anaconda runtime (installer title + Fedora strings).
+          additional_templates: /github/workspace/iso/installer-branding.tmpl
           enable_cache_dnf: false
           enable_cache_skopeo: false
       - name: Upload ISO

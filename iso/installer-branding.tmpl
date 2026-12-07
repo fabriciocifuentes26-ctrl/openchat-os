@@ -1,0 +1,14 @@
+# Rebrand the Anaconda installer runtime.
+#
+# Anaconda's Web UI shows the installer title and target OS name from the
+# installer's /etc/os-release.  Keep ID/VERSION_ID alone so installer payload
+# detection and Fedora repositories keep working.
+replace "^NAME=.*" "NAME=\"OpenChatOS\"" usr/lib/os-release
+replace "^PRETTY_NAME=.*" "PRETTY_NAME=\"OpenChatOS 45.2026.1.2\"" usr/lib/os-release
+replace "^VERSION=.*" "VERSION=\"45.2026.1.2\"" usr/lib/os-release
+replace "^VARIANT=.*" "VARIANT=\"OpenChatOS\"" usr/lib/os-release
+replace "^LOGO=.*" "LOGO=\"openchat\"" usr/lib/os-release
+
+# The Web UI also contains a couple of hard-coded Fedora strings.  Patch the
+# compressed JavaScript bundle in the installer root.
+runcmd /usr/bin/python3 /github/workspace/iso/patch-installer-webui.py ${root}/usr/share/cockpit/anaconda-webui/index.js.gz
