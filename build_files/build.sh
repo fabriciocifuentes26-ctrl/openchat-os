@@ -14,12 +14,24 @@ ID="$(command -v identify || echo "magick identify")"
 # and the OpenChat RPM.
 dnf5 -y install kdenlive python3-gobject gtk3 curl tar xz bzip2
 
-install_blender() {  # install_blender VERSION URL LABEL
-  local ver="$1" url="$2" label="$3"
+install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
+  local ver="$1" remote="$2" label="$3"
   local dir="/opt/blender-${ver}"
   local tmp="/tmp/blender-${ver}.tar"
   local ex="/tmp/blender-ex-${ver}"
-  curl -fL --retry 3 -o "$tmp" "$url"
+  local base ok=0
+  # download.blender.org blocks some CI/datacenter IPs, so try mirrors first.
+  for base in \
+    https://mirrors.dotsrc.org/blender/release \
+    https://ftp.nluug.nl/pub/graphics/blender/release \
+    https://mirror.clarkson.edu/blender/release \
+    https://download.blender.org/release; do
+    if curl -fL --retry 2 --connect-timeout 30 -o "$tmp" "${base}/${remote}"; then
+      ok=1
+      break
+    fi
+  done
+  [ "$ok" = 1 ] || { echo "could not download Blender ${ver}" >&2; return 1; }
   rm -rf "$ex" "$dir"
   mkdir -p "$ex" /opt
   tar -xf "$tmp" -C "$ex"
@@ -42,10 +54,10 @@ EOF
 }
 
 install_blender 2.79b \
-  https://download.blender.org/release/Blender2.79/blender-2.79b-linux-glibc219-x86_64.tar.bz2 \
+  Blender2.79/blender-2.79b-linux-glibc219-x86_64.tar.bz2 \
   "2.79b"
 install_blender 2.93.18 \
-  https://download.blender.org/release/Blender2.93/blender-2.93.18-linux-x64.tar.xz \
+  Blender2.93/blender-2.93.18-linux-x64.tar.xz \
   "2.93"
 # "blender" opens the newer 2.93 release by default.
 ln -sfn /opt/blender-2.93.18/blender /usr/bin/blender
