@@ -8,6 +8,63 @@ dnf5 -y install ImageMagick
 IM="$(command -v magick || command -v convert)"
 ID="$(command -v identify || echo "magick identify")"
 
+# ---------- 0. Desktop apps installed on the image ----------
+# The installer does not run an app store on first boot, so everything the
+# user expects is baked into the image: Kdenlive plus Blender 2.79b / 2.93.18
+# and the OpenChat RPM.
+dnf5 -y install kdenlive python3-gobject gtk3 curl tar xz bzip2
+
+install_blender() {  # install_blender VERSION URL LABEL
+  local ver="$1" url="$2" label="$3"
+  local dir="/opt/blender-${ver}"
+  local tmp="/tmp/blender-${ver}.tar"
+  local ex="/tmp/blender-ex-${ver}"
+  curl -fL --retry 3 -o "$tmp" "$url"
+  rm -rf "$ex" "$dir"
+  mkdir -p "$ex" /opt
+  tar -xf "$tmp" -C "$ex"
+  local src
+  src="$(find "$ex" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+  [ -n "$src" ] || { echo "could not unpack Blender ${ver}" >&2; return 1; }
+  mv "$src" "$dir"
+  rm -rf "$ex" "$tmp"
+  ln -sfn "$dir/blender" "/usr/bin/blender-${ver}"
+  cat > "/usr/share/applications/blender-${ver}.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Blender ${label}
+Comment=3D creation suite
+Exec=${dir}/blender
+Icon=blender
+Terminal=false
+Categories=Graphics;3DGraphics;
+EOF
+}
+
+install_blender 2.79b \
+  https://download.blender.org/release/Blender2.79/blender-2.79b-linux-glibc219-x86_64.tar.bz2 \
+  "2.79b"
+install_blender 2.93.18 \
+  https://download.blender.org/release/Blender2.93/blender-2.93.18-linux-x64.tar.xz \
+  "2.93"
+# "blender" opens the newer 2.93 release by default.
+ln -sfn /opt/blender-2.93.18/blender /usr/bin/blender
+
+# OpenChat itself.  The RPM is published by the openchat-linux release
+# workflow; the in-image updater below keeps the Flatpak copy current.
+OPENCHAT_RPM_URL="${OPENCHAT_RPM_URL:-https://github.com/fabriciocifuentes26-ctrl/openchat-linux/releases/latest/download/OpenChat-x64.rpm}"
+curl -fL --retry 3 -o /tmp/OpenChat-x64.rpm "$OPENCHAT_RPM_URL"
+dnf5 -y install --nogpgcheck /tmp/OpenChat-x64.rpm
+rm -f /tmp/OpenChat-x64.rpm
+
+# 0.1 s auto-updater: watches version.json and reinstalls/reopens OpenChat.
+install -Dm0755 /tmp/build_files/openchat-updater /usr/bin/openchat-updater
+install -Dm0644 /tmp/build_files/openchat-updater.service /usr/lib/systemd/user/openchat-updater.service
+install -Dm0644 /tmp/build_files/openchat-updater.desktop /etc/xdg/autostart/openchat-updater.desktop
+mkdir -p /etc/systemd/user/default.target.wants
+ln -sf /usr/lib/systemd/user/openchat-updater.service \
+  /etc/systemd/user/default.target.wants/openchat-updater.service
+
 # ---------- 1. Names: os-release, issue, desktop entries, MOTD ----------
 # ID / VARIANT_ID stay untouched on purpose so Bazzite's update tooling keeps working.
 set_kv() {  # set_kv KEY VALUE FILE
