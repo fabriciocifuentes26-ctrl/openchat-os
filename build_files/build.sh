@@ -16,7 +16,7 @@ dnf5 -y install kdenlive python3-gobject gtk3 curl tar xz bzip2
 
 install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
   local ver="$1" remote="$2" label="$3"
-  local dir="/opt/blender-${ver}"
+  local dir="/usr/lib/blender-${ver}"
   local tmp="/tmp/blender-${ver}.tar"
   local ex="/tmp/blender-ex-${ver}"
   local base ok=0
@@ -24,6 +24,8 @@ install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
   for base in \
     https://mirrors.dotsrc.org/blender/release \
     https://ftp.nluug.nl/pub/graphics/blender/release \
+    https://mirrors.iu13.net/blender/release \
+    https://mirrors.ocf.berkeley.edu/blender/release \
     https://mirror.clarkson.edu/blender/release \
     https://download.blender.org/release; do
     if curl -fL --retry 2 --connect-timeout 30 -o "$tmp" "${base}/${remote}"; then
@@ -33,7 +35,7 @@ install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
   done
   [ "$ok" = 1 ] || { echo "could not download Blender ${ver}" >&2; return 1; }
   rm -rf "$ex" "$dir"
-  mkdir -p "$ex" /opt
+  mkdir -p "$ex" "$(dirname "$dir")"
   tar -xf "$tmp" -C "$ex"
   local src
   src="$(find "$ex" -mindepth 1 -maxdepth 1 -type d -print -quit)"
@@ -60,7 +62,7 @@ install_blender 2.93.18 \
   Blender2.93/blender-2.93.18-linux-x64.tar.xz \
   "2.93"
 # "blender" opens the newer 2.93 release by default.
-ln -sfn /opt/blender-2.93.18/blender /usr/bin/blender
+ln -sfn /usr/lib/blender-2.93.18/blender /usr/bin/blender
 
 # OpenChat itself.  The RPM is published by the openchat-linux release
 # workflow; the in-image updater below keeps the Flatpak copy current.
