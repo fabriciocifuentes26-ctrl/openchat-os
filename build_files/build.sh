@@ -154,6 +154,29 @@ while IFS= read -r -d '' f; do
   esac
 done
 
+# ---------- 2b. Default wallpaper (installed desktop) ----------
+# The Neon OpenChat isometric studio artwork is the default desktop wallpaper:
+# installed verbatim under /usr/share/backgrounds and swapped into every
+# look-and-feel package's wallpaper set (keeping each file's dimensions), so
+# fresh Plasma sessions start with it.
+WALL_SRC="/tmp/files/Neon OpenChat Isometric Studio.png"
+if [ -f "$WALL_SRC" ]; then
+  mkdir -p /usr/share/backgrounds/openchat
+  install -Dm0644 "$WALL_SRC" /usr/share/backgrounds/openchat/neon-openchat-studio.png
+  replace_wallpaper() {  # replace_wallpaper FILE
+    local f="$1" dim
+    dim="$($ID -format '%wx%h' "$f" 2>/dev/null || echo 1920x1080)"
+    $IM "$WALL_SRC" -resize "$dim^" -gravity center -extent "$dim" "PNG32:$f"
+  }
+  while IFS= read -r -d '' f; do
+    case "$f" in
+      *.jpg|*.jpeg) $IM "$WALL_SRC" -resize "$($ID -format '%wx%h' "$f" 2>/dev/null || echo 1920x1080)^" -gravity center -extent "$($ID -format '%wx%h' "$f" 2>/dev/null || echo 1920x1080)" "JPG:$f" ;;
+      *.png) replace_wallpaper "$f" ;;
+    esac
+  done < <(find /usr/share/plasma/look-and-feel -type d -path '*/contents/wallpapers/*' -type f \
+             \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) -print0 2>/dev/null)
+fi
+
 # ---------- 3. Boot branding ----------
 # Plymouth (the boot splash).  Bazzite's Fedora "spinner" theme draws
 # watermark.png above the spinner; other themes use the same file name or a

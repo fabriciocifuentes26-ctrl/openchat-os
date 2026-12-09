@@ -51,6 +51,31 @@ jobs:
           additional_templates: /github/workspace/iso/installer-branding.tmpl
           enable_cache_dnf: false
           enable_cache_skopeo: false
+      - name: Add live desktop GRUB entry (experimental drivers)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq xorriso
+          ISO="${{ steps.iso.outputs.iso_path }}/${{ steps.iso.outputs.iso_name }}"
+          WORK="$(mktemp -d)"
+          CFG=""
+          for candidate in /EFI/boot/grub.cfg /boot/grub2/grub.cfg /efi/boot/grub.cfg; do
+            if xorriso -osirrox on -indev "$ISO" -extract "$candidate" "$WORK/grub.cfg" 2>/dev/null; then
+              CFG="$candidate"
+              break
+            fi
+          done
+          if [ -z "$CFG" ]; then
+            echo "::warning::no grub.cfg found in ISO; skipping live entry"
+            exit 0
+          fi
+          chmod +w "$WORK/grub.cfg"
+          python3 iso/add-live-entry.py "$WORK/grub.cfg"
+          xorriso -indev "$ISO" -outdev "$WORK/new.iso" -boot_image any replay \
+            -update "$WORK/grub.cfg" "$CFG" -commit
+          mv "$WORK/new.iso" "$ISO"
+          xorriso -osirrox on -indev "$ISO" -extract "$CFG" "$WORK/verify.cfg"
+          grep -F "OpenChatOS Live Desktop (Experimental Drivers)" "$WORK/verify.cfg"
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
