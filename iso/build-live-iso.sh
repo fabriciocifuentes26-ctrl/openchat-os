@@ -38,6 +38,9 @@ fi
 KVER="$(ls "$ROOTFS/usr/lib/modules" | head -n1)"
 echo "==> kernel $KVER"
 
+if [ "${SKIP_PREP:-0}" = "1" ]; then
+  echo "==> skipping rootfs prep (SKIP_PREP=1)"
+else
 echo "==> preparing live rootfs (dracut-live, liveuser, autologin, initramfs)"
 cp -f /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
 # The container image's /etc/passwd is a stub (ostree normally synthesizes
@@ -81,16 +84,55 @@ podman run --rm --privileged --network host \
       dnf5 -y install dracut-live || dnf -y install dracut-live
       id liveuser >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash liveuser
       usermod -p \"\$(cat /tmp/livehash.txt)\" liveuser
+      mkdir -p /etc/sudoers.d
       echo \"liveuser ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/liveuser
+      # The live /etc is a tmpfs overlay: ostree's account databases seeded
+      # only in the squashfs vanish at runtime. tmpfiles C-lines copy them
+      # back into /etc on every boot.
+      cp /etc/shadow /etc/shadow.live
+      cp /etc/passwd /etc/passwd.live
+      cp /etc/group /etc/group.live
+      cp /etc/gshadow /etc/gshadow.live
+      cat > /etc/tmpfiles.d/openchat-live-accounts.conf <<'EOF2'
+C /etc/shadow 0600 root root - /etc/shadow.live
+C /etc/passwd 0644 root root - /etc/passwd.live
+C /etc/group 0644 root root - /etc/group.live
+C /etc/gshadow 0600 root root - /etc/gshadow.live
+z /var/home/liveuser 0755 liveuser liveuser -
+Z /var/home/liveuser - liveuser liveuser -
+EOF2
+      # The squashfs is built unprivileged, so liveuser's home lands owned by
+      # the builder uid (100999 in the podman userns). Fix ownership at boot
+      # from a oneshot service before plasmalogin starts the session.
+      cat > /etc/systemd/system/openchat-live-home.service <<'EOF3'
+[Unit]
+Description=Fix liveuser home ownership on live boot
+Before=plasmalogin.service display-manager.service
+After=local-fs.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c \"mkdir -p /var/home/liveuser; chown -R liveuser:liveuser /var/home/liveuser; chmod 755 /var/home/liveuser\"
+
+[Install]
+WantedBy=multi-user.target
+EOF3
+      systemctl enable openchat-live-home.service >/dev/null 2>&1 || ln -s /etc/systemd/system/openchat-live-home.service /etc/systemd/system/multi-user.target.wants/openchat-live-home.service
       chmod 0440 /etc/sudoers.d/liveuser
-      sed -i \"s/^#User=.*/User=liveuser/; s/^#Session=.*/Session=plasma/\" /etc/plasmalogin.conf
-      grep -q \"^User=liveuser\" /etc/plasmalogin.conf || sed -i \"/^\\[Autologin\\]/a User=liveuser\\nSession=plasma\" /etc/plasmalogin.conf
+      sed -i \"s/^#User=.*/User=liveuser/; s/^#Session=.*/Session=plasma.desktop/\" /etc/plasmalogin.conf
+      grep -q \"^User=liveuser\" /etc/plasmalogin.conf || sed -i \"/^\\[Autologin\\]/a User=liveuser\\nSession=plasma.desktop\" /etc/plasmalogin.conf
+      mkdir -p /var/home/liveuser
+      chown liveuser:liveuser /var/home/liveuser
+      chmod 0755 /var/home/liveuser
       mkdir -p /var/roothome
       mkdir -p /etc/systemd/system
       ln -sfn /dev/null /etc/systemd/system/ldconfig.service
       dracut --force --no-hostonly --add dmsquash-live --kver \"\$0\" /boot/initramfs-live.img
     ' "$KVER"
   "
+fi
 
 echo "==> squashfs LiveOS"
 rm -rf "$STAGE"
