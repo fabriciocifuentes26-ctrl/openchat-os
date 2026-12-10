@@ -16,3 +16,8 @@ runcmd /usr/bin/python3 /github/workspace/iso/patch-installer-webui.py ${root}/u
 # Live desktop (the `inst.live` GRUB entry added by the workflow): default
 # wallpaper is the Neon OpenChat studio artwork, same as the installed desktop.
 runcmd /usr/bin/python3 /github/workspace/iso/patch-wallpapers.py ${root} "/github/workspace/files/Neon OpenChat Isometric Studio.png"
+
+# Bazzite's ldconfig.service hangs for minutes on VM boots (it rebuilds the
+# cache over the whole rootfs). Mask it in the installer runtime; the cache
+# is rebuilt by the package manager on the target system anyway.
+runcmd /bin/ln -sfn /dev/null ${root}/etc/systemd/system/ldconfig.service
