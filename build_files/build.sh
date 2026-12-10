@@ -201,7 +201,10 @@ if [ -f "$WALL_SRC" ]; then
   for pkg in /usr/share/plasma/look-and-feel/*/; do
     [ -d "$pkg" ] || continue
     mkdir -p "$pkg/contents/wallpapers/openchat/contents"
-    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/contents/neon-openchat-studio.png"
+    # Name it convergence.png: Plasma's image-wallpaper chooser lists images
+    # by filename across all wallpaper sources, so an unrelated filename
+    # shows up as a second, duplicate-looking entry next to the default.
+    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/contents/convergence.png"
     cat > "$pkg/contents/wallpapers/openchat/metadata.json" <<'WPEOF'
 {
     "KPackageStructure": "Plasma/Wallpaper",
