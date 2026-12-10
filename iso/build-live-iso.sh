@@ -120,6 +120,24 @@ ExecStart=/bin/bash -c \"mkdir -p /var/home/liveuser; chown -R liveuser:liveuser
 WantedBy=multi-user.target
 EOF3
       systemctl enable openchat-live-home.service >/dev/null 2>&1 || ln -s /etc/systemd/system/openchat-live-home.service /etc/systemd/system/multi-user.target.wants/openchat-live-home.service
+      # Password reset service: writes the known liveuser hash into
+      # /etc/shadow at boot (squashfs squashing mangles the seeded shadow).
+      cat > /etc/systemd/system/openchat-live-passwd.service <<'EOF4'
+[Unit]
+Description=Set liveuser password on live boot
+Before=plasmalogin.service display-manager.service
+After=local-fs.target systemd-tmpfiles-setup.service
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c 'H=$(cat /tmp/livehash.txt); sed -i "/^liveuser:/d" /etc/shadow; echo "liveuser:$H:20797::99999:7:::" >> /etc/shadow; chmod 000 /etc/shadow'
+
+[Install]
+WantedBy=multi-user.target
+EOF4
+      systemctl enable openchat-live-passwd.service >/dev/null 2>&1 || ln -s /etc/systemd/system/openchat-live-passwd.service /etc/systemd/system/multi-user.target.wants/openchat-live-passwd.service
       chmod 0440 /etc/sudoers.d/liveuser
       sed -i \"s/^#User=.*/User=liveuser/; s/^#Session=.*/Session=plasma.desktop/\" /etc/plasmalogin.conf
       grep -q \"^User=liveuser\" /etc/plasmalogin.conf || sed -i \"/^\\[Autologin\\]/a User=liveuser\\nSession=plasma.desktop\" /etc/plasmalogin.conf
@@ -143,7 +161,9 @@ mksquashfs "$ROOTFS" "$STAGE/LiveOS/squashfs.img" -noappend -comp zstd -Xcompres
   -e proc -e sys -e dev -e run -e tmp -e var/tmp -e var/cache -e var/log \
      -e var/lib/containers -e var/lib/flatpak -e boot \
      -e usr/lib/blender-2.79b -e usr/lib/blender-2.93.18 \
-     -e usr/share/doc -e usr/src -e usr/share/homebrew.tar.zst
+     -e usr/share/doc -e usr/src -e usr/share/homebrew.tar.zst \
+     -e usr/lib/firefox -e usr/lib64/firefox \
+     -e usr/share/locale
 install -Dm0755 "$ROOTFS/usr/lib/modules/$KVER/vmlinuz" "$STAGE/images/pxeboot/vmlinuz"
 install -Dm0644 "$ROOTFS/boot/initramfs-live.img" "$STAGE/images/pxeboot/initrd.img"
 
