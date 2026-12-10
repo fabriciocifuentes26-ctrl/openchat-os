@@ -200,16 +200,18 @@ if [ -f "$WALL_SRC" ]; then
   # and point its defaults Image at it.
   for pkg in /usr/share/plasma/look-and-feel/*/; do
     [ -d "$pkg" ] || continue
-    mkdir -p "$pkg/contents/wallpapers/openchat/contents"
-    # Name it convergence.png: Plasma's image-wallpaper chooser lists images
-    # by filename across all wallpaper sources, so an unrelated filename
-    # shows up as a second, duplicate-looking entry next to the default.
-    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/contents/convergence.png"
+    mkdir -p "$pkg/contents/wallpapers/openchat"
+    # Mirror /usr/share/wallpapers/Next exactly: metadata.json with
+    # KPlugin{Id,Name} and the image at the package root. The chooser lists
+    # each package once by its plugin Name; the old invented
+    # "KPackageStructure": "Plasma/Wallpaper" key broke package parsing
+    # (broken preview + duplicate entry).
+    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/convergence.png"
     cat > "$pkg/contents/wallpapers/openchat/metadata.json" <<'WPEOF'
 {
-    "KPackageStructure": "Plasma/Wallpaper",
     "KPlugin": {
         "Id": "openchat",
+        "License": "proprietary",
         "Name": "OpenChat",
         "Description": "OpenChatOS default wallpaper"
     }
