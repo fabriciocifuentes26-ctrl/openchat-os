@@ -192,50 +192,38 @@ if [ -f "$WALL_SRC" ]; then
     esac
   done < <(find /usr/share/plasma/look-and-feel -type d -path '*/contents/wallpapers/*' -type f \
              \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) -print0 2>/dev/null)
-  # Breeze/Fedora packages on Fedora 45 keep wallpapers in a python package
-  # (…/wallpapers/…/{contents,metadata}.json), not image files, so the loop
-  # above replaces nothing there. Point every look-and-feel's default
-  # wallpaper at the artwork directly: add the image into each package and
-  # rewrite its metadata.json Image field (and any layout defaults).
-  for meta in /usr/share/plasma/look-and-feel/*/metadata.json \
-              /usr/share/plasma/look-and-feel/*/contents/package/metadata.json; do
-    [ -f "$meta" ] || continue
-    pkg="$(dirname "$(dirname "$meta")")"
-    [ -f "$pkg/metadata.json" ] || pkg="$(dirname "$meta")"
-    mkdir -p "$pkg/contents/wallpapers/openchat"
-    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/neon-openchat-studio.png"
-    python3 - "$meta" <<'PYEOF'
-import json, sys
-p = sys.argv[1]
-try:
-    d = json.load(open(p))
-except Exception:
-    raise SystemExit(0)
-changed = False
-# Plasma 6 look-and-feel: KPackageStructure "Plasma/LookAndFeel" reads
-# [XT] [Wallpaper] Image from metadata.json (desktop file style in older
-# versions is handled by the same key).
-def set_image(obj):
-    global changed
-    if isinstance(obj, dict):
-        for k, v in list(obj.items()):
-            if k.lower() == "image" and isinstance(v, str):
-                obj[k] = "wallpapers/openchat/neon-openchat-studio.png"
-                changed = True
-            else:
-                set_image(v)
-    elif isinstance(obj, list):
-        for v in obj:
-            set_image(v)
-set_image(d)
-if changed:
-    json.dump(d, open(p, "w"), indent=4)
-PYEOF
+  # On Fedora 45 the look-and-feel default wallpaper is selected by
+  # contents/defaults ([Wallpaper] Image=<name>), naming a wallpaper
+  # KPackage under contents/wallpapers/<name>/. Just dropping an image dir
+  # next to the default creates a duplicate Settings entry that is never
+  # used. Instead: create one openchat wallpaper package per look-and-feel
+  # and point its defaults Image at it.
+  for pkg in /usr/share/plasma/look-and-feel/*/; do
+    [ -d "$pkg" ] || continue
+    mkdir -p "$pkg/contents/wallpapers/openchat/contents"
+    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/contents/neon-openchat-studio.png"
+    cat > "$pkg/contents/wallpapers/openchat/metadata.json" <<'WPEOF'
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "openchat",
+        "Name": "OpenChat",
+        "Description": "OpenChatOS default wallpaper"
+    }
+}
+WPEOF
+    defaults="$pkg/contents/defaults"
+    if [ -f "$defaults" ]; then
+      if grep -q "^\[Wallpaper\]" "$defaults"; then
+        sed -i "/^\[Wallpaper\]/,/^\[/ { /^Image=/c\\Image=openchat
+      }" "$defaults"
+      else
+        printf '\n[Wallpaper]\nImage=openchat\n' >> "$defaults"
+      fi
+    else
+      printf '[Wallpaper]\nImage=openchat\n' > "$defaults"
+    fi
   done
-  # Per-package default desktop layout may pin a wallpaper path; point those
-  # at the artwork too.
-  grep -rIl "wallpapers/" /usr/share/plasma/look-and-feel/*/contents/layouts 2>/dev/null | \
-    xargs -r sed -i -E "s#\"?[^\" ]*wallpapers/[^\" ]+\.(png|jpg|jpeg)\"?#wallpapers/openchat/neon-openchat-studio.png#g" || true
 fi
 
 # ---------- 3. Boot branding ----------
