@@ -42,6 +42,23 @@ install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
   [ -n "$src" ] || { echo "could not unpack Blender ${ver}" >&2; return 1; }
   mv "$src" "$dir"
   rm -rf "$ex" "$tmp"
+  # Icons: the upstream tarball ships blender.svg in its root (and an icons/
+  # dir), but nothing installs them into the icon theme, so the start-menu
+  # entries rendered blank. Install one per version plus a plain "blender".
+  for s in 16 24 32 48 64 96 128 192 256 512; do
+    d="/usr/share/icons/hicolor/${s}x${s}/apps"
+    mkdir -p "$d"
+    if [ -f "$dir/icons/blender_icon_source.svg" ]; then
+      $IM "$dir/icons/blender_icon_source.svg" -resize ${s}x${s} "PNG32:$d/blender-$ver.png" 2>/dev/null || true
+    fi
+    if [ -f "$dir/blender.svg" ]; then
+      $IM "$dir/blender.svg" -resize ${s}x${s} "PNG32:$d/blender-$ver.png" 2>/dev/null || true
+    fi
+    [ -f "$d/blender-$ver.png" ] && cp "$d/blender-$ver.png" "$d/blender.png"
+  done
+  mkdir -p /usr/share/icons/hicolor/scalable/apps
+  [ -f "$dir/blender.svg" ] && cp "$dir/blender.svg" "/usr/share/icons/hicolor/scalable/apps/blender-$ver.svg"
+  [ -f "$dir/blender.svg" ] && cp "$dir/blender.svg" /usr/share/icons/hicolor/scalable/apps/blender.svg
   ln -sfn "$dir/blender" "/usr/bin/blender-${ver}"
   cat > "/usr/share/applications/blender-${ver}.desktop" <<EOF
 [Desktop Entry]
@@ -175,6 +192,50 @@ if [ -f "$WALL_SRC" ]; then
     esac
   done < <(find /usr/share/plasma/look-and-feel -type d -path '*/contents/wallpapers/*' -type f \
              \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' \) -print0 2>/dev/null)
+  # Breeze/Fedora packages on Fedora 45 keep wallpapers in a python package
+  # (…/wallpapers/…/{contents,metadata}.json), not image files, so the loop
+  # above replaces nothing there. Point every look-and-feel's default
+  # wallpaper at the artwork directly: add the image into each package and
+  # rewrite its metadata.json Image field (and any layout defaults).
+  for meta in /usr/share/plasma/look-and-feel/*/metadata.json \
+              /usr/share/plasma/look-and-feel/*/contents/package/metadata.json; do
+    [ -f "$meta" ] || continue
+    pkg="$(dirname "$(dirname "$meta")")"
+    [ -f "$pkg/metadata.json" ] || pkg="$(dirname "$meta")"
+    mkdir -p "$pkg/contents/wallpapers/openchat"
+    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/neon-openchat-studio.png"
+    python3 - "$meta" <<'PYEOF'
+import json, sys
+p = sys.argv[1]
+try:
+    d = json.load(open(p))
+except Exception:
+    raise SystemExit(0)
+changed = False
+# Plasma 6 look-and-feel: KPackageStructure "Plasma/LookAndFeel" reads
+# [XT] [Wallpaper] Image from metadata.json (desktop file style in older
+# versions is handled by the same key).
+def set_image(obj):
+    global changed
+    if isinstance(obj, dict):
+        for k, v in list(obj.items()):
+            if k.lower() == "image" and isinstance(v, str):
+                obj[k] = "wallpapers/openchat/neon-openchat-studio.png"
+                changed = True
+            else:
+                set_image(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            set_image(v)
+set_image(d)
+if changed:
+    json.dump(d, open(p, "w"), indent=4)
+PYEOF
+  done
+  # Per-package default desktop layout may pin a wallpaper path; point those
+  # at the artwork too.
+  grep -rIl "wallpapers/" /usr/share/plasma/look-and-feel/*/contents/layouts 2>/dev/null | \
+    xargs -r sed -i -E "s#\"?[^\" ]*wallpapers/[^\" ]+\.(png|jpg|jpeg)\"?#wallpapers/openchat/neon-openchat-studio.png#g" || true
 fi
 
 # ---------- 3. Boot branding ----------
