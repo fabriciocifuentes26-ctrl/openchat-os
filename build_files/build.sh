@@ -202,11 +202,10 @@ if [ -f "$WALL_SRC" ]; then
     [ -d "$pkg" ] || continue
     mkdir -p "$pkg/contents/wallpapers/openchat"
     # Mirror /usr/share/wallpapers/Next exactly: metadata.json with
-    # KPlugin{Id,Name} and the image at the package root. The chooser lists
-    # each package once by its plugin Name; the old invented
-    # "KPackageStructure": "Plasma/Wallpaper" key broke package parsing
-    # (broken preview + duplicate entry).
-    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/convergence.png"
+    # KPlugin{Id,Name} and the image at the package root. Use a unique
+    # filename — calling it convergence.png collides with Bazzite's own
+    # /usr/share/wallpapers/convergence.png entry in the chooser.
+    install -Dm0644 "$WALL_SRC" "$pkg/contents/wallpapers/openchat/neon-openchat-studio.png"
     cat > "$pkg/contents/wallpapers/openchat/metadata.json" <<'WPEOF'
 {
     "KPlugin": {
@@ -217,6 +216,11 @@ if [ -f "$WALL_SRC" ]; then
     }
 }
 WPEOF
+    # The default desktop/lockscreen image is ALSO hardcoded in the
+    # plasmoid setup scripts (writeConfig "Image", ...) and
+    # /etc/xdg/kscreenlockerrc — repoint those at the Neon artwork.
+    find "$pkg/contents/plasmoidsetupscripts" -name '*.js' -print0 2>/dev/null | \
+      xargs -0 -r sed -i -E 's#"/usr/share/wallpapers/[^"]+"#"/usr/share/backgrounds/openchat/neon-openchat-studio.png"#g; s#Image=[^[:space:]]*#Image=/usr/share/backgrounds/openchat/neon-openchat-studio.png#g'
     defaults="$pkg/contents/defaults"
     if [ -f "$defaults" ]; then
       if grep -q "^\[Wallpaper\]" "$defaults"; then
@@ -229,6 +233,10 @@ WPEOF
       printf '[Wallpaper]\nImage=openchat\n' > "$defaults"
     fi
   done
+  # System-wide lockscreen default.
+  if [ -f /etc/xdg/kscreenlockerrc ]; then
+    sed -i -E 's#^Image=.*#Image=/usr/share/backgrounds/openchat/neon-openchat-studio.png#; s#^PreviewImage=.*#PreviewImage=/usr/share/backgrounds/openchat/neon-openchat-studio.png#' /etc/xdg/kscreenlockerrc
+  fi
 fi
 
 # ---------- 3. Boot branding ----------
