@@ -455,3 +455,51 @@ Yes, first-run Steam setup downloads its runtime on first launch (needs network;
 - **45.2026.1.2** — Bazzite-based OpenChatOS with: live desktop ISO (autologin, Install button, Neon wallpaper default), Anaconda installer ISO, Kdenlive + Blender 2.79b/2.93.18 baked in, OpenChat RPM + 0.1 s updater (Flatpak/tar/AppImage/RPM/DEB payloads, 10 s prompt), full Wi-Fi/BT firmware + driver inclusion, ldconfig boot-hang mask.
 
 *This appendix-heavy README is intentional: installers shouldn’t need to ask the maintainer chat-logs to use the OS.*
+
+## Appendix Q — Keyboard shortcuts (Plasma defaults worth knowing)
+
+- **Meta** (Super): Kickoff application launcher. Type to search — try “blender”, “kdenlive”, “install openchat”.
+- **Alt+Tab:** switch windows. **Ctrl+Alt+T:** some installs map Konsole here; otherwise launch Konsole from Kickoff.
+- **Ctrl+Alt+Backspace:** restart Plasma session (greeter) — useful if the shell wedges.
+- **PrintScreen:** screenshot tool (Spectacle) on most Plasma setups.
+- **Ctrl+Shift+Esc:** System Monitor.
+- In the live VM: host key combinations for virt-manager/SPICE are captured by the guest when the console has focus — click the VM window first.
+
+## Appendix R — Verifying a downloaded ISO (all platforms)
+
+Linux/macOS:
+```bash
+sha256sum -c openchat-live-45.2026.1.2.iso.sha256
+# expect: openchat-live-45.2026.1.2.iso: OK
+```
+Windows (PowerShell):
+```powershell
+(Get-FileHash .\openchat-live-45.2026.1.2.iso -Algorithm SHA256).Hash
+# compare with the .sha256 file contents (lowercase)
+```
+If verification fails, the download is corrupt or incomplete — re-download all parts and reassemble in order (part00, part01, part02 — lexicographic order matters).
+
+## Appendix S — Making your own wallpaper the default (advanced)
+
+1. Copy your image to `/usr/share/backgrounds/openchat/your-wallpaper.png`.
+2. Create/adjust a wallpaper package (`metadata.json` with `KPlugin{Id,Name}` + image at package root) under a look-and-feel’s `contents/wallpapers/<name>/`, or simply select the image in Wallpaper settings (per-user; easiest).
+3. For a *system-wide* default for new users, also update the plasmoid setup scripts’ `writeConfig("Image", …)` and `/etc/xdg/kscreenlockerrc` — that’s what the image build does for the Neon artwork.
+4. Reboot/relogin and confirm Settings → Wallpaper highlights your entry with a correct preview.
+
+## Appendix T — Removing the maintainer’s API (privacy)
+
+The baked client’s default API host is a maintainer-run tunnel. For anything beyond casual use, point the client at a server you control (see *Changing the OpenChat API URL*) and keep the maintainer host out of your config entirely (`baseUrl` in desktop.json). Audit with:
+```bash
+grep -R "trycloudflare\|loca.lt" ~/.config/openchat/ /usr/bin/openchat 2>/dev/null
+```
+
+## Appendix U — Release assets naming
+
+- `openchat-live-45.2026.1.2.iso.part00/01/02` — live ISO parts (reassemble in order).
+- `openchat-live-45.2026.1.2.iso.sha256` — reassembled ISO checksum (authoritative).
+- `PARTS-SHA256SUMS.txt` — per-part checksums for transfer verification.
+- Installer ISO assets follow the same convention when published.
+
+---
+
+*README continues to be maintained alongside the ISOs. If a section here contradicts what your ISO actually does, the ISO + its SHA-256 in the Release win — please file an issue with that checksum.*
