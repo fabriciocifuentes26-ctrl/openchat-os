@@ -185,7 +185,10 @@ mksquashfs "$ROOTFS" "$STAGE/LiveOS/squashfs.img" -noappend -comp zstd -Xcompres
      -e usr/lib/blender-2.93.18/2.93/python -e usr/lib/blender-2.93.18/2.93/datafiles \
      -e usr/share/steam/compatibilitytools.d \
      -e usr/share/fonts/google-noto-sans-cjk-fonts -e usr/share/fonts/google-noto-serif-cjk-vf-fonts \
-     -e usr/share/fonts/google-noto-sans-cjk-vf-fonts -e usr/share/fonts/google-noto-sans-mono-cjk-vf-fonts
+     -e usr/share/fonts/google-noto-sans-cjk-vf-fonts -e usr/share/fonts/google-noto-sans-mono-cjk-vf-fonts \
+     -e usr/share/fonts/google-noto -e usr/share/fonts/google-noto-vf \
+     -e usr/lib/blender-2.93.18/2.93/scripts/addons/cycles \
+     -e usr/lib/blender-2.79b/2.79/scripts/addons/cycles
 install -Dm0755 "$ROOTFS/usr/lib/modules/$KVER/vmlinuz" "$STAGE/images/pxeboot/vmlinuz"
 install -Dm0644 "$ROOTFS/boot/initramfs-live.img" "$STAGE/images/pxeboot/initrd.img"
 
@@ -195,15 +198,15 @@ set timeout=10
 insmod all_video
 gfxmode=auto
 menuentry 'OpenChatOS Live Desktop' {
-  linux /images/pxeboot/vmlinuz root=live:CDLABEL=$LABEL rd.live.image selinux=0 systemd.mask=ldconfig.service plymouth.enable=0 console=ttyS0,115200 quiet
+  linux /images/pxeboot/vmlinuz root=live:/dev/disk/by-label/$LABEL rd.livedir=/LiveOS rd.live.image rd.live.image selinux=0 systemd.mask=ldconfig.service plymouth.enable=0 console=ttyS0,115200 quiet
   initrd /images/pxeboot/initrd.img
 }
 menuentry 'OpenChatOS Live Desktop (Debug Shell)' {
-  linux /images/pxeboot/vmlinuz root=live:CDLABEL=$LABEL rd.live.image selinux=0 systemd.mask=ldconfig.service plymouth.enable=0 console=ttyS0,115200 quiet rd.break=pre-pivot
+  linux /images/pxeboot/vmlinuz root=live:/dev/disk/by-label/$LABEL rd.livedir=/LiveOS rd.live.image rd.live.image selinux=0 systemd.mask=ldconfig.service plymouth.enable=0 console=ttyS0,115200 quiet rd.break=pre-pivot
   initrd /images/pxeboot/initrd.img
 }
 menuentry 'OpenChatOS Live Desktop (Experimental Drivers)' {
-  linux /images/pxeboot/vmlinuz root=live:CDLABEL=$LABEL rd.live.image rd.driver.pre=amdgpu selinux=0 systemd.mask=ldconfig.service plymouth.enable=0 console=ttyS0,115200 quiet
+  linux /images/pxeboot/vmlinuz root=live:/dev/disk/by-label/$LABEL rd.livedir=/LiveOS rd.live.image rd.live.image rd.driver.pre=amdgpu selinux=0 systemd.mask=ldconfig.service plymouth.enable=0 console=ttyS0,115200 quiet
   initrd /images/pxeboot/initrd.img
 }
 EOF
