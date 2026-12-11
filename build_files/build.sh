@@ -240,7 +240,8 @@ WPEOF
     # plasmoid setup scripts (writeConfig "Image", ...) and
     # /etc/xdg/kscreenlockerrc — repoint those at the Neon artwork.
     find "$pkg/contents/plasmoidsetupscripts" -name '*.js' -print0 2>/dev/null | \
-      xargs -0 -r sed -i -E 's#"/usr/share/wallpapers/[^"]+"#"/usr/share/backgrounds/openchat/neon-openchat-studio.png"#g; s#Image=[^[:space:]]*#Image=/usr/share/backgrounds/openchat/neon-openchat-studio.png#g'
+      xargs -0 -r sed -i -E 's#"/usr/share/wallpapers/[^"]+"#"/usr/share/backgrounds/openchat/neon-openchat-studio.png"#g' || true
+    find "$pkg/contents/plasmoidsetupscripts" -name '*.js' -exec sed -i -E 's#Image=[^[:space:]]*#Image=/usr/share/backgrounds/openchat/neon-openchat-studio.png#g' {} + 2>/dev/null || true
     defaults="$pkg/contents/defaults"
     if [ -f "$defaults" ]; then
       if grep -q "^\[Wallpaper\]" "$defaults"; then
