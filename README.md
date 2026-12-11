@@ -368,3 +368,90 @@ Wallpaper images and themes shipped by Bazzite/Fedora/KDE (Next/Hanabi, converge
 ---
 
 *End of README — thanks for reading all the way down. If you made it here, you’re officially an advanced user. 🚀*
+
+---
+
+## Appendix I — Hardware notes by component
+
+### Displays & GPUs
+- Intel/AMD: works out of the box in live and installed systems via the Bazzite base + mesa.
+- NVIDIA: prefer the `bazzite-nvidia` base variant for your own builds (see Advanced). The generic image targets AMD/Intel.
+- Multi-monitor/HiDPI: set scaling in System Settings → Display; the live session defaults to sane values on most panels.
+- If the screen is black after GRUB, try the **Experimental Drivers** entry first, then check `journalctl -b -u plasmalogin`.
+
+### Networking (Wi-Fi / Ethernet / Bluetooth)
+- Ethernet should work immediately (kernel drivers in base).
+- Wi-Fi: firmware (`linux-firmware`) + kernel modules are included; the live initramfs force-includes common chipsets.
+- Bluetooth: `bluetoothd` from the base; pair in System Settings → Bluetooth.
+- If a card is missing entirely, capture `lspci -nnk` and `dmesg | grep -i firmware` for a bug report.
+
+### Audio
+- PipeWire/WirePlumber from the Bazzite base handle most USB/HDMI audio.
+- Test microphone privacy indicators in the panel; check `pactl list sources`.
+
+### Storage & filesystems
+- Installed system uses the Bazzite partitioning (ESP + btrfs root with subvolumes). Don’t hand-edit `/etc/fstab` lightly; use `rpm-ostree` tooling and the installer’s defaults.
+- External drives: NTFS reads work via the base stack; write support follows upstream ntfs3.
+
+### Power & laptops
+- Lid-close/sleep follows Plasma’s power settings (System Settings → Power Management).
+- Hybrid-GPU laptops may need the NVIDIA variant + `switcheroo` controls — see upstream Bazzite docs.
+
+## Appendix J — Virtual machine testing guide
+
+For contributors testing ISOs without spare hardware:
+
+1. Create a libvirt/QEMU VM via **Virtual Machine Manager** (`virt-manager`) or `virt-install`, 6 GB RAM / 4 vCPU recommended, QXL or virtio-gpu display, SPICE graphics.
+2. Attach the ISO as CD-ROM and boot from it. Live: choose **OpenChatOS Live Desktop**; installer: the Anaconda entry.
+3. **Secure Boot:** test VMs in this project historically needed it off (fresh OVMF vars / unsigned shim) because the image kernel isn’t signed yet. On real hardware with Secure Boot off it boots directly.
+4. Attach a serial console (`--serial pty`) for headless debugging: the live image logs to `ttyS0`; login `liveuser` / `live` works there.
+5. Verify the checklist in Appendix A before calling a build good.
+
+## Appendix K — Updating the installer ISO yourself
+
+The installer ISO is built on GitHub Actions (`.github/workflows/build.yml`, JasonN3/build-container-installer) from the GHCR image. To rebuild locally you need that action’s container tooling — prefer Actions and download the artifact/Release asset instead of hand-rolling lorax. Branding lives in `iso/installer-branding.tmpl`; the window title must read exactly `OpenChatOS <version> Installation`.
+
+## Appendix L — Accessibility & input
+
+- Plasma’s accessibility settings (on-screen keyboard, sticky keys, zoom) are in System Settings → Accessibility; the greeter also offers an on-screen keyboard.
+- Installer (Anaconda Web UI): keyboard navigation works throughout; the text-mode fallback is available from the Troubleshooting submenu.
+- Live greeter: Tab moves between user/password/buttons; Enter submits.
+
+## Appendix M — Backing up your installed system
+
+- Your data lives in `/var/home/<user>` — back that up however you like (rsync, Timeshift for home, Syncthing, external drive).
+- System configuration beyond defaults lives in `/etc` overlays; the immutable root means a rebase/rollback won’t touch home.
+- Export Flatpak app data per-app (`~/.var/app/<id>/`) if you customise apps heavily before a rebase.
+
+## Appendix N — Frequently reported issues & answers (FAQ-2)
+
+**“The installer button takes a few seconds to open.”**
+The preload service warms Anaconda in the background at login; the very first click right after boot can still take a moment while caches warm. Subsequent launches are instant.
+
+**“Blender 2.93 warns about color management.”**
+Harmless on the live image (trimmed datafiles). The application itself launches and renders.
+
+**“Settings shows two similar wallpapers.”**
+With the current builds there is a single default **OpenChat** entry (Neon artwork) plus the upstream Bazzite/Fedora/KDE wallpapers. If you see duplicates, you are on an older ISO — update to the current Release and re-verify the SHA-256.
+
+**“My wallpaper changed back after an update.”**
+Your per-user Plasma config (`~/.config/plasma-org.kde.plasma.desktop-appletsrc`) wins over system defaults. Re-pick it in Wallpaper settings, or reset that file’s wallpaper section.
+
+**“Can I run the live desktop from a Ventoy stick?”**
+Yes — that’s the recommended test method (see *Flashing the USB stick*). Ventoy needs the file copied onto its exFAT partition; the ISO is >4 GB so exFAT is required.
+
+**“Does the live image include Steam?”**
+Yes, first-run Steam setup downloads its runtime on first launch (needs network; slow on USB 2.0).
+
+## Appendix O — Community expectations
+
+- Be kind and constructive; assume good faith.
+- Search existing issues before opening a new one.
+- Don’t post personal data, tokens, or proprietary logs (redact machine IDs if needed — though they’re not secrets, emails/passwords are).
+- Credit upstream authors when you redistribute modified images/wallpapers.
+
+## Appendix P — Version history (summary)
+
+- **45.2026.1.2** — Bazzite-based OpenChatOS with: live desktop ISO (autologin, Install button, Neon wallpaper default), Anaconda installer ISO, Kdenlive + Blender 2.79b/2.93.18 baked in, OpenChat RPM + 0.1 s updater (Flatpak/tar/AppImage/RPM/DEB payloads, 10 s prompt), full Wi-Fi/BT firmware + driver inclusion, ldconfig boot-hang mask.
+
+*This appendix-heavy README is intentional: installers shouldn’t need to ask the maintainer chat-logs to use the OS.*
