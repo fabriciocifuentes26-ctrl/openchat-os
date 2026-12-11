@@ -13,7 +13,7 @@ ID="$(command -v identify || echo "magick identify")"
 # user expects is baked into the image: Kdenlive plus Blender 2.79b / 2.93.18
 # and the OpenChat RPM.
 dnf5 -y install kdenlive python3-gobject gtk3 curl tar xz bzip2 \
-  linux-firmware kernel-modules-extra \
+  linux-firmware \
   anaconda anaconda-live
 
 install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
