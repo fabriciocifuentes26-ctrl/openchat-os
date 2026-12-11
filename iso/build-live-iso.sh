@@ -180,7 +180,10 @@ mksquashfs "$ROOTFS" "$STAGE/LiveOS/squashfs.img" -noappend -comp zstd -Xcompres
      -e var/lib/containers -e var/lib/flatpak -e boot \
      -e usr/share/doc -e usr/src -e usr/share/homebrew.tar.zst \
      -e usr/lib/firefox -e usr/lib64/firefox \
-     -e usr/share/locale
+     -e usr/share/locale \
+     -e usr/lib/blender-2.79b/2.79/python -e usr/lib/blender-2.79b/2.79/datafiles \
+     -e usr/lib/blender-2.93.18/2.93/python -e usr/lib/blender-2.93.18/2.93/datafiles \
+     -e usr/share/steam/compatibilitytools.d
 install -Dm0755 "$ROOTFS/usr/lib/modules/$KVER/vmlinuz" "$STAGE/images/pxeboot/vmlinuz"
 install -Dm0644 "$ROOTFS/boot/initramfs-live.img" "$STAGE/images/pxeboot/initrd.img"
 
