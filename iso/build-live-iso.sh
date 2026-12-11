@@ -120,6 +120,24 @@ ExecStart=/bin/bash -c \"mkdir -p /var/home/liveuser; chown -R liveuser:liveuser
 WantedBy=multi-user.target
 EOF3
       systemctl enable openchat-live-home.service >/dev/null 2>&1 || ln -s /etc/systemd/system/openchat-live-home.service /etc/systemd/system/multi-user.target.wants/openchat-live-home.service
+      # Preload Anaconda + liveinst in the background so clicking
+      # "Install OpenChatOS" opens instantly (no cold-start Python import).
+      cat > /etc/systemd/system/openchat-live-preload.service <<'EOF5'
+[Unit]
+Description=Preload Anaconda for instant installer launch
+After=graphical.target
+Wants=graphical.target
+
+[Service]
+Type=simple
+ExecStart=/bin/bash -c "python3 -c \\"import gi; gi.require_version('Gtk','3.0'); import anaconda\\" 2>/dev/null; /usr/bin/liveinst --help >/dev/null 2>&1; tail -f /dev/null"
+
+[Install]
+WantedBy=graphical.target
+EOF5
+      systemctl enable openchat-live-preload.service >/dev/null 2>&1 || ln -s /etc/systemd/system/openchat-live-preload.service /etc/systemd/system/graphical.target.wants/openchat-live-preload.service 2>/dev/null || true
+      mkdir -p /etc/systemd/system/graphical.target.wants
+      ln -sfn /etc/systemd/system/openchat-live-preload.service /etc/systemd/system/graphical.target.wants/openchat-live-preload.service
       # Password reset service: writes the known liveuser hash into
       # /etc/shadow at boot (squashfs squashing mangles the seeded shadow).
       cat > /etc/systemd/system/openchat-live-passwd.service <<'EOF4'
@@ -147,7 +165,7 @@ EOF4
       mkdir -p /var/roothome
       mkdir -p /etc/systemd/system
       ln -sfn /dev/null /etc/systemd/system/ldconfig.service
-      dracut --force --no-hostonly --add dmsquash-live --kver \"\$0\" /boot/initramfs-live.img
+      dracut --force --no-hostonly --add dmsquash-live --include-drivers "cfg80211 mac80211 iwlwifi ath9k ath10k ath11k ath12k brcmfmac mt7921e mt7921s btintel btbcm btusb btmtk rtw89" --kver \"\$0\" /boot/initramfs-live.img
     ' "$KVER"
   "
 fi
@@ -160,7 +178,6 @@ mkdir -p "$STAGE/LiveOS" "$STAGE/images/pxeboot" "$STAGE/boot/grub"
 mksquashfs "$ROOTFS" "$STAGE/LiveOS/squashfs.img" -noappend -comp zstd -Xcompression-level 15 \
   -e proc -e sys -e dev -e run -e tmp -e var/tmp -e var/cache -e var/log \
      -e var/lib/containers -e var/lib/flatpak -e boot \
-     -e usr/lib/blender-2.79b -e usr/lib/blender-2.93.18 \
      -e usr/share/doc -e usr/src -e usr/share/homebrew.tar.zst \
      -e usr/lib/firefox -e usr/lib64/firefox \
      -e usr/share/locale

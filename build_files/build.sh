@@ -12,7 +12,9 @@ ID="$(command -v identify || echo "magick identify")"
 # The installer does not run an app store on first boot, so everything the
 # user expects is baked into the image: Kdenlive plus Blender 2.79b / 2.93.18
 # and the OpenChat RPM.
-dnf5 -y install kdenlive python3-gobject gtk3 curl tar xz bzip2
+dnf5 -y install kdenlive python3-gobject gtk3 curl tar xz bzip2 \
+  linux-firmware kernel-modules-extra \
+  anaconda anaconda-live
 
 install_blender() {  # install_blender VERSION REMOTE_PATH LABEL
   local ver="$1" remote="$2" label="$3"
@@ -87,6 +89,24 @@ OPENCHAT_RPM_URL="${OPENCHAT_RPM_URL:-https://github.com/fabriciocifuentes26-ctr
 curl -fL --retry 3 -o /tmp/OpenChat-x64.rpm "$OPENCHAT_RPM_URL"
 dnf5 -y install --nogpgcheck /tmp/OpenChat-x64.rpm
 rm -f /tmp/OpenChat-x64.rpm
+# Repoint the baked client at the current Cloudflare tunnel API.
+OPENCHAT_API_URL="${OPENCHAT_API_URL:-https://sample-belfast-beginners-interventions.trycloudflare.com}"
+if [ -f /usr/bin/openchat ]; then
+  python3 - "$OPENCHAT_API_URL" <<'PY'
+import sys
+url = sys.argv[1].rstrip('/')
+data = open('/usr/bin/openchat','rb').read()
+old1 = b'https://openchat.loca.lt'
+old2 = b'API_BASE = "https://openchat.loca.lt"'
+new = url.encode()
+if old1 in data:
+    data = data.replace(old1, new)
+    open('/usr/bin/openchat','wb').write(data)
+    print("patched /usr/bin/openchat ->", url)
+else:
+    print("note: no loca.lt string in /usr/bin/openchat (already repointed?)")
+PY
+fi
 
 # 0.1 s auto-updater: watches version.json and reinstalls/reopens OpenChat.
 install -Dm0755 /tmp/build_files/openchat-updater /usr/bin/openchat-updater
