@@ -130,7 +130,7 @@ Wants=graphical.target
 
 [Service]
 Type=simple
-ExecStart=/bin/bash -c "python3 -c \\"import gi; gi.require_version('Gtk','3.0'); import anaconda\\" 2>/dev/null; /usr/bin/liveinst --help >/dev/null 2>&1; tail -f /dev/null"
+ExecStart=/bin/bash -c 'python3 -c "import anaconda" 2>/dev/null; /usr/bin/liveinst --help >/dev/null 2>&1; tail -f /dev/null'
 
 [Install]
 WantedBy=graphical.target
@@ -183,7 +183,9 @@ mksquashfs "$ROOTFS" "$STAGE/LiveOS/squashfs.img" -noappend -comp zstd -Xcompres
      -e usr/share/locale \
      -e usr/lib/blender-2.79b/2.79/python -e usr/lib/blender-2.79b/2.79/datafiles \
      -e usr/lib/blender-2.93.18/2.93/python -e usr/lib/blender-2.93.18/2.93/datafiles \
-     -e usr/share/steam/compatibilitytools.d
+     -e usr/share/steam/compatibilitytools.d \
+     -e usr/share/fonts/google-noto-sans-cjk-fonts -e usr/share/fonts/google-noto-serif-cjk-vf-fonts \
+     -e usr/share/fonts/google-noto-sans-cjk-vf-fonts -e usr/share/fonts/google-noto-sans-mono-cjk-vf-fonts
 install -Dm0755 "$ROOTFS/usr/lib/modules/$KVER/vmlinuz" "$STAGE/images/pxeboot/vmlinuz"
 install -Dm0644 "$ROOTFS/boot/initramfs-live.img" "$STAGE/images/pxeboot/initrd.img"
 
